@@ -12,6 +12,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.effect.BlendMode;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
@@ -40,7 +41,10 @@ import org.kordamp.ikonli.material2.Material2MZ;
 public final class EditorView extends VBox {
 
     /** Width in pixels of the blinking caret; the JavaFX default is 1. */
-    private static final double CARET_WIDTH = 3;
+    private static final double CARET_WIDTH = 5;
+
+    /** Space in pixels left between the previous character and the caret. */
+    private static final double CARET_GAP = 1;
 
     private static final KeyCombination UPLOAD_SHORTCUT =
             new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
@@ -90,7 +94,7 @@ public final class EditorView extends VBox {
     }
 
     /**
-     * Makes the caret thicker. JavaFX offers no style for it: the caret is the only
+     * Makes the caret thicker and places it right after the previous character. JavaFX offers no style for it: the caret is the only
      * {@link Path} placed directly inside the content region of the text area. It keeps
      * blinking because the skin animates its opacity, and stays green because its colour
      * follows the text colour.
@@ -101,6 +105,12 @@ public final class EditorView extends VBox {
                 if (child instanceof Path caret) {
                     caret.setStrokeWidth(CARET_WIDTH);
                     caret.setStrokeLineCap(StrokeLineCap.BUTT);
+                    // A stroke is centred on its line, so half of a wide caret would cover the
+                    // character just typed. Shifting it puts the whole caret after that character.
+                    caret.setTranslateX(CARET_WIDTH / 2 + CARET_GAP);
+                    // Where the caret overlaps the next character, show that character in
+                    // black instead of hiding it, like the block cursor of a terminal.
+                    caret.setBlendMode(BlendMode.DIFFERENCE);
                     caretThickened = true;
                 }
             }

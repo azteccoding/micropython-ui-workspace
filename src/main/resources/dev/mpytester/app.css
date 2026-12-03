@@ -76,10 +76,8 @@
     -fx-padding: 10;
     -fx-cursor: text;
 }
-/* Soft glow around the characters */
-.matrix-editor .text {
-    -fx-effect: dropshadow(gaussian, rgba(0, 255, 65, 0.55), 6, 0, 0, 0);
-}
+/* Note: do not put an -fx-effect (such as a glow) on ".matrix-editor .text". An effect widens
+   the bounds of the text nodes, which shifts the text away from the caret by a few pixels. */
 .matrix-editor .scroll-bar .thumb {
     -fx-background-color: #008f11;
 }
