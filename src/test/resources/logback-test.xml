@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Keeps the test output clean: failures are reported by the assertions, not by log lines. -->
+<configuration>
+    <root level="OFF"/>
+</configuration>

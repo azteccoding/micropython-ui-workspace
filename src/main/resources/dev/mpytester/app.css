@@ -1,0 +1,57 @@
+/* Application styles layered on top of the AtlantaFX theme.
+   Colours use AtlantaFX looked-up variables so that they follow the light/dark theme. */
+
+.device-bar {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 0 1 0;
+}
+
+.environment-bar {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* Rounded pill showing the connection state */
+.state-badge {
+    -fx-padding: 3 10 3 10;
+    -fx-background-radius: 12;
+    -fx-background-color: -color-neutral-muted;
+    -fx-font-size: 0.9em;
+}
+.state-badge.success { -fx-background-color: -color-success-muted; }
+.state-badge.warning { -fx-background-color: -color-warning-muted; }
+.state-badge.danger  { -fx-background-color: -color-danger-muted; }
+
+.repl-toolbar {
+    -fx-background-color: transparent;
+    -fx-padding: 6 12 6 12;
+}
+
+/* REPL terminal and activity log use a monospaced font */
+.terminal,
+.activity-log {
+    -fx-font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+    -fx-font-size: 13px;
+}
+
+.terminal {
+    -fx-control-inner-background: #0d1117;
+    -fx-text-fill: #e6edf3;
+    -fx-prompt-text-fill: #7d8590;
+    -fx-highlight-fill: #264f78;
+    -fx-highlight-text-fill: #ffffff;
+}
+.terminal .content {
+    -fx-background-color: #0d1117;
+    -fx-cursor: text;
+}
+
+.form-section {
+    -fx-padding: 14;
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 8;
+    -fx-border-color: -color-border-muted;
+    -fx-border-radius: 8;
+}
