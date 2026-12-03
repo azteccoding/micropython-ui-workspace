@@ -2,12 +2,12 @@ package dev.mpytester.ui.view;
 
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.theme.Styles;
-import dev.mpytester.board.BoardFile;
 import dev.mpytester.ui.Messages;
 import dev.mpytester.ui.viewmodel.EditorViewModel;
 import dev.mpytester.ui.viewmodel.EditorViewModel.Status;
 import java.io.File;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.StringBinding;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -35,7 +35,8 @@ import org.kordamp.ikonli.material2.Material2AL;
 import org.kordamp.ikonli.material2.Material2MZ;
 
 /**
- * "Editor" tab: a quick editor for a file of the board, styled as a green-on-black terminal.
+ * Editor tab: a quick editor for one file of the board, styled as a green-on-black terminal.
+ * Every file being edited has its own tab.
  *
  * <p>It opens from the "Edit" button of the board files tab and is meant for small fixes that
  * are sent straight back to the board.
@@ -53,6 +54,7 @@ public final class EditorView extends VBox {
 
     private final EditorViewModel viewModel;
     private final TextArea editor = new TextArea();
+    private Runnable onBackToBoardFiles = () -> { };
     private Runnable onClosed = () -> { };
     private boolean caretThickened;
 
@@ -65,9 +67,21 @@ public final class EditorView extends VBox {
         setPadding(new Insets(16));
     }
 
-    /** Sets what happens after the "Back to board files" button has closed the document. */
+    /** Sets what the "Back to board files" button does; the document stays open. */
+    public void setOnBackToBoardFiles(Runnable onBackToBoardFiles) {
+        this.onBackToBoardFiles = onBackToBoardFiles;
+    }
+
+    /** Sets what happens after the document has been closed with the close button of the tab. */
     public void setOnClosed(Runnable onClosed) {
         this.onClosed = onClosed;
+    }
+
+    /** Title for the tab of this editor: the file name, followed by a mark while it has changes. */
+    public StringBinding titleBinding() {
+        return Bindings.createStringBinding(
+                () -> viewModel.fileNameProperty().get() + (viewModel.modifiedProperty().get() ? " *" : ""),
+                viewModel.fileNameProperty(), viewModel.modifiedProperty());
     }
 
     /** Focusing the tab content puts the caret in the text. */
@@ -124,13 +138,15 @@ public final class EditorView extends VBox {
     private Node createToolBar() {
         Button upload = toolButton("editor.upload", Material2AL.CLOUD_UPLOAD, viewModel::uploadToBoard);
         Button save = toolButton("editor.save", Material2MZ.SAVE, this::chooseFileToSave);
-        Button back = toolButton("editor.back", Material2AL.ARROW_BACK, this::close);
+        Button back = toolButton("editor.back", Material2AL.ARROW_BACK, () -> onBackToBoardFiles.run());
+        Button discard = toolButton("editor.discard", Material2MZ.UNDO, viewModel::discardChanges);
 
         upload.getStyleClass().add(Styles.ACCENT);
         upload.disableProperty().bind(viewModel.canUploadBinding().not());
         save.disableProperty().bind(viewModel.fileNameProperty().isEmpty());
+        discard.disableProperty().bind(viewModel.modifiedProperty().not());
 
-        HBox toolBar = new HBox(8, upload, save, new Spacer(), back);
+        HBox toolBar = new HBox(8, upload, save, discard, new Spacer(), back);
         toolBar.setAlignment(Pos.CENTER_LEFT);
         return toolBar;
     }
@@ -153,9 +169,7 @@ public final class EditorView extends VBox {
     }
 
     private String describeLocation() {
-        String directory = viewModel.boardDirectoryProperty().get();
-        String separator = directory.endsWith(BoardFile.ROOT_PATH) ? "" : "/";
-        String text = Messages.get("editor.location", directory + separator + viewModel.fileNameProperty().get());
+        String text = Messages.get("editor.location", viewModel.boardPath());
         return viewModel.modifiedProperty().get() ? text + "  (" + Messages.get("editor.modified") + ")" : text;
     }
 
@@ -182,13 +196,12 @@ public final class EditorView extends VBox {
     // ------------------------------------------------------------------ dialogs
 
     /**
-     * Closes the document and leaves the tab; used by the "Back to board files" button and by
-     * the close button of the tab. Changes that were not uploaded would be lost, so in that
+     * Closes the document and leaves the tab; used by the close button of the tab. Changes that were not uploaded would be lost, so in that
      * case the user is asked first.
      */
     public void close() {
         if (viewModel.modifiedProperty().get()) {
-            Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("editor.back.confirm"),
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("editor.close.confirm"),
                     ButtonType.OK, ButtonType.CANCEL);
             alert.initOwner(getScene().getWindow());
             alert.setHeaderText(null);
