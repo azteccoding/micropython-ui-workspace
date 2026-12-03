@@ -15,6 +15,7 @@ final class StatusLabel extends Label {
 
     <E extends Enum<E>> StatusLabel(String keyPrefix, ObservableValue<E> status) {
         setWrapText(true);
+        setMinHeight(USE_PREF_SIZE); // show every line instead of truncating the text
         status.addListener((observable, previous, current) -> show(keyPrefix, current));
         show(keyPrefix, status.getValue());
     }

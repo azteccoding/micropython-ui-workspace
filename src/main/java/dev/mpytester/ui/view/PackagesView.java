@@ -56,6 +56,7 @@ public final class PackagesView extends HBox {
 
         Label hint = new Label(Messages.get("packages.requirement.hint"));
         hint.setWrapText(true);
+        hint.setMinHeight(USE_PREF_SIZE); // show every line instead of truncating the text
         hint.getStyleClass().add(Styles.TEXT_MUTED);
 
         return new VBox(8, new HBox(8, FormLayout.grow(requirement), install), hint);
