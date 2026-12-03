@@ -9,7 +9,7 @@ import dev.mpytester.firmware.MicroPythonOrgCatalog;
 import dev.mpytester.flash.FlashService;
 import dev.mpytester.platform.AppPaths;
 import dev.mpytester.platform.HostPlatform;
-import dev.mpytester.platform.WindowsPlatform;
+import dev.mpytester.platform.LinuxPlatform;
 import dev.mpytester.process.ProcessRunner;
 import dev.mpytester.process.SystemProcessRunner;
 import dev.mpytester.python.PipService;
@@ -48,7 +48,7 @@ public final class AppContext implements AutoCloseable {
 
     public AppContext() {
         // Infrastructure. Porting to another OS starts by providing another HostPlatform here.
-        platform = new WindowsPlatform();
+        platform = new LinuxPlatform();
         AppPaths paths = AppPaths.of(platform);
         AppThreads threads = AppThreads.forJavaFx();
         ProcessRunner processRunner = new SystemProcessRunner();

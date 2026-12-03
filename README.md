@@ -4,7 +4,7 @@ Aplicación de escritorio en Java para **probar placas con MicroPython**, pensad
 **ESP32** y **ESP8266**. Detecta la placa al conectarla por USB, le graba el firmware oficial y
 abre la consola interactiva (`>>>`) para escribirle directamente.
 
-> **Rama `windows`.** El repositorio tiene una rama por sistema operativo (`windows`, `linux`,
+> **Rama `linux`.** El repositorio tiene una rama por sistema operativo (`windows`, `linux`,
 > `mac`). Están implementadas `windows` y `linux` (Ubuntu); `mac` contiene únicamente la base
 > común. Ver [Ramas](#ramas).
 
@@ -23,44 +23,55 @@ abre la consola interactiva (`>>>`) para escribirle directamente.
 
 ## Requisitos
 
-- **Windows 10 u 11.**
-- **JDK 21** o superior para compilar (por ejemplo [Eclipse Temurin](https://adoptium.net/)).
-  No hace falta instalar Maven: el proyecto incluye el *wrapper* (`mvnw.cmd`).
-- **Python 3.10 o superior** (para grabar firmware y gestionar archivos y librerías; la consola
-  funciona sin él).
-  Instálalo desde <https://www.python.org/downloads/> marcando *Add python.exe to PATH*.
-- **Driver USB de la placa**, si Windows no lo trae: CH340/CH9102 (WCH) o CP210x (Silicon Labs).
-  Si la placa no aparece en la lista, casi siempre es el driver o un cable que solo carga.
+Probado en **Ubuntu 24.04**; debería funcionar igual en otras distribuciones recientes.
+
+```bash
+# JDK 21 para compilar y el módulo venv de Python (Ubuntu lo trae en un paquete aparte)
+sudo apt install openjdk-21-jdk python3-venv
+
+# Permiso para usar los puertos serie (/dev/ttyUSB0, /dev/ttyACM0): cierra la sesión y vuelve a entrar
+sudo usermod -aG dialout $USER
+```
+
+- No hace falta instalar Maven: el proyecto incluye el *wrapper* (`./mvnw`).
+- **Python 3.10 o superior** con `python3-venv` (para grabar firmware y gestionar archivos y
+  librerías; la consola funciona sin él).
+- Los drivers CH340, CP210x y FTDI ya vienen en el kernel.
+- Si una placa con chip CH340 aparece y desaparece al conectarla, el servicio de lectores
+  braille `brltty` se está quedando con el puerto. Si no lo usas: `sudo apt remove brltty`.
 
 ## Uso rápido
 
-```bat
-:: Ejecutar desde el código fuente
-mvnw.cmd javafx:run
+```bash
+# Ejecutar desde el código fuente
+./mvnw javafx:run
 
-:: Ejecutar los tests
-mvnw.cmd test
+# Ejecutar los tests
+./mvnw test
 
-:: Generar la aplicación portable (carpeta dist\MicroPythonTester)
-scripts\package-windows.bat
+# Generar la aplicación portable (carpeta dist/MicroPythonTester)
+scripts/package-linux.sh
 
-:: Generar un instalador (dist\MicroPythonTester-0.1.0.exe); requiere WiX Toolset
-scripts\package-windows-installer.bat
+# Generar el paquete .deb para Ubuntu/Debian (requiere: sudo apt install fakeroot binutils)
+scripts/package-linux.sh deb
 ```
 
 ### Aplicación portable
 
-`scripts\package-windows.bat` compila, ejecuta los tests y usa `jpackage` (incluido en el JDK)
-para crear `dist\MicroPythonTester\`. Esa carpeta **incluye su propio Java**: se puede copiar a
-otro equipo o a una memoria USB y arrancar con `MicroPythonTester.exe`, sin instalar nada.
-(Python sigue siendo necesario en el equipo de destino para poder grabar firmware.)
+`scripts/package-linux.sh` compila, ejecuta los tests y usa `jpackage` (incluido en el JDK)
+para crear `dist/MicroPythonTester/`. Esa carpeta **incluye su propio Java**: se puede copiar a
+otro equipo y arrancar con `bin/MicroPythonTester`, sin instalar Java.
 
-### Instalador
+### Paquete .deb
 
-`scripts\package-windows-installer.bat` genera `dist\MicroPythonTester-0.1.0.exe`, un
-instalador clásico (menú Inicio, acceso directo, desinstalador) que no pide permisos de
-administrador. `jpackage` necesita tener instalado [WiX Toolset](https://wixtoolset.org/):
-la versión 3.x con JDK 21 a 23; a partir de JDK 24 también sirven WiX 4 y 5.
+`scripts/package-linux.sh deb` genera `dist/micropythontester_0.1.0_amd64.deb`. Se instala con:
+
+```bash
+sudo apt install ./dist/micropythontester_0.1.0_amd64.deb
+```
+
+La aplicación queda en `/opt/micropythontester` y aparece en el menú de aplicaciones. Para
+quitarla: `sudo apt remove micropythontester`.
 
 ### Flujo de trabajo típico
 
@@ -82,12 +93,12 @@ Mientras se graba firmware o se usan los archivos de la placa, la consola se des
 
 ## Dónde guarda sus datos
 
-Todo queda en `%LOCALAPPDATA%\MicroPythonTester\`:
+Todo queda en `~/.local/share/micropython-tester/` (o en `$XDG_DATA_HOME` si está definido):
 
 | Carpeta | Contenido |
 | --- | --- |
-| `venv\` | Entorno virtual de Python con `esptool`, `mpremote` y lo que instales desde la aplicación. Se puede borrar: se vuelve a crear al arrancar. |
-| `firmware\` | Firmware descargado de micropython.org. |
+| `venv/` | Entorno virtual de Python con `esptool`, `mpremote` y lo que instales desde la aplicación. Se puede borrar: se vuelve a crear al arrancar. |
+| `firmware/` | Firmware descargado de micropython.org. |
 
 ## Tecnologías
 
@@ -112,7 +123,7 @@ vista → servicios).
 dev.mpytester
 ├── Launcher, MicroPythonTesterApp   Arranque de JavaFX y ventana principal
 ├── AppContext                       "Composition root": aquí se crean y conectan todos los objetos
-├── platform/    HostPlatform        Todo lo que depende del sistema operativo (única implementación: WindowsPlatform)
+├── platform/    HostPlatform        Todo lo que depende del sistema operativo (única implementación: LinuxPlatform)
 ├── process/     ProcessRunner       Ejecución de programas externos (python, pip, esptool)
 ├── python/      PythonLocator, VenvManager, PipService   Búsqueda de Python, entorno virtual y pip
 ├── serial/      DeviceMonitor, SerialConnection Detección de USB y enlace serie con la placa
@@ -158,7 +169,7 @@ Decisiones de diseño que conviene conocer antes de modificarlo:
 
 ## Tests
 
-`mvnw.cmd test` ejecuta 179 tests unitarios que cubren el emulador de terminal, el mapeo de
+`./mvnw test` ejecuta 180 tests unitarios que cubren el emulador de terminal, el mapeo de
 teclado, el análisis de las páginas de micropython.org, la descarga con caché, la creación del
 entorno virtual, pip, la construcción de los comandos de `esptool` y `mpremote`, el flujo de
 grabación, la gestión de archivos de la placa, la detección de dispositivos y los modelos de
