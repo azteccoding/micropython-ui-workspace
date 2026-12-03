@@ -50,7 +50,8 @@ class BoardFilesViewModelTest {
             return new ProcessResult(0, command.contains("run") ? LISTING : "");
         });
         BoardFileService service = new BoardFileService(TestVenv.existing(directory, runner), runner);
-        viewModel = new BoardFilesViewModel(service, device, new ActivityLog(threads.ui()), threads);
+        viewModel = new BoardFilesViewModel(service, device, new ActivityLog(threads.ui()), threads,
+                directory.resolve("editor"));
     }
 
     private void plugBoard() {
@@ -147,6 +148,45 @@ class BoardFilesViewModelTest {
 
         assertThat(mpremoteCommands().get(0)).isEqualTo("mip install umqtt.simple");
         assertThat(viewModel.libraryProperty().get()).isEmpty();
+    }
+
+    @Test
+    void editingDownloadsTheSelectedFileAndHandsItToTheEditHandler() {
+        plugBoard();
+        BoardFile selected = new BoardFile("/lib/a.py", false, 900);
+        viewModel.selectedFileProperty().set(selected);
+        List<String> opened = new ArrayList<>();
+        viewModel.setEditHandler((file, localCopy) ->
+                opened.add(file.path() + " <- " + directory.relativize(localCopy).toString().replace('\\', '/')));
+
+        viewModel.editSelected();
+
+        assertThat(mpremoteCommands().get(0)).startsWith("fs cp :/lib/a.py ");
+        assertThat(opened).containsExactly("/lib/a.py <- editor/a.py");
+        assertThat(directory.resolve("editor")).isDirectory();
+    }
+
+    @Test
+    void directoriesCannotBeEdited() {
+        plugBoard();
+        viewModel.selectedFileProperty().set(new BoardFile("/lib", true, 0));
+
+        viewModel.editSelected();
+
+        assertThat(runner.commands()).isEmpty();
+    }
+
+    @Test
+    void uploadForTheEditorReportsSuccessOnlyWhenTheBoardAcceptedTheFile() {
+        plugBoard();
+        List<String> events = new ArrayList<>();
+
+        viewModel.upload(List.of(Path.of("a.py")), "/lib", () -> events.add("uploaded"));
+        boardUnreachable = true;
+        viewModel.upload(List.of(Path.of("a.py")), "/lib", () -> events.add("uploaded although it failed"));
+
+        assertThat(mpremoteCommands().get(0)).isEqualTo("fs cp a.py :/lib/");
+        assertThat(events).containsExactly("uploaded");
     }
 
     @Test

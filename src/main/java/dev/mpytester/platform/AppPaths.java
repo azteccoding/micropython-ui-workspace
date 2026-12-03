@@ -22,4 +22,9 @@ public record AppPaths(Path dataDirectory) {
     public Path firmwareCacheDirectory() {
         return dataDirectory.resolve("firmware");
     }
+
+    /** Working copies of the board files opened in the text editor. */
+    public Path editorDirectory() {
+        return dataDirectory.resolve("editor");
+    }
 }

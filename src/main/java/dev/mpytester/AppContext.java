@@ -22,6 +22,7 @@ import dev.mpytester.ui.AppThreads;
 import dev.mpytester.ui.viewmodel.ActivityLog;
 import dev.mpytester.ui.viewmodel.BoardFilesViewModel;
 import dev.mpytester.ui.viewmodel.DeviceViewModel;
+import dev.mpytester.ui.viewmodel.EditorViewModel;
 import dev.mpytester.ui.viewmodel.EnvironmentViewModel;
 import dev.mpytester.ui.viewmodel.FirmwareViewModel;
 import dev.mpytester.ui.viewmodel.PackagesViewModel;
@@ -45,6 +46,7 @@ public final class AppContext implements AutoCloseable {
     private final FirmwareViewModel firmwareViewModel;
     private final PackagesViewModel packagesViewModel;
     private final BoardFilesViewModel boardFilesViewModel;
+    private final EditorViewModel editorViewModel;
 
     public AppContext() {
         // Infrastructure. Porting to another OS starts by providing another HostPlatform here.
@@ -73,7 +75,9 @@ public final class AppContext implements AutoCloseable {
                 activityLog, threads);
 
         packagesViewModel = new PackagesViewModel(pipService, activityLog, threads);
-        boardFilesViewModel = new BoardFilesViewModel(boardFileService, deviceViewModel, activityLog, threads);
+        boardFilesViewModel = new BoardFilesViewModel(boardFileService, deviceViewModel, activityLog, threads,
+                paths.editorDirectory());
+        editorViewModel = new EditorViewModel(boardFilesViewModel, paths.editorDirectory(), activityLog);
 
         deviceMonitor.addListener(deviceViewModel);
         // The package list can only be read once the virtual environment exists.
@@ -127,5 +131,9 @@ public final class AppContext implements AutoCloseable {
 
     public BoardFilesViewModel boardFilesViewModel() {
         return boardFilesViewModel;
+    }
+
+    public EditorViewModel editorViewModel() {
+        return editorViewModel;
     }
 }

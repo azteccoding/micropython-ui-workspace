@@ -109,16 +109,18 @@ public final class BoardFilesView extends HBox {
         Button upload = toolButton("board.upload", Material2AL.CLOUD_UPLOAD, this::chooseFilesToUpload);
         Button newFolder = toolButton("board.newFolder", Material2AL.CREATE_NEW_FOLDER, this::askForFolderName);
         Button download = toolButton("board.download", Material2AL.GET_APP, this::chooseDownloadFolder);
+        Button edit = toolButton("board.edit", Material2AL.EDIT, viewModel::editSelected);
         Button delete = toolButton("board.delete", Material2AL.DELETE, this::confirmDelete);
 
         refresh.disableProperty().bind(notReady);
         upload.disableProperty().bind(notReady);
         newFolder.disableProperty().bind(notReady);
         download.disableProperty().bind(notReady.or(noFileSelected));
+        edit.disableProperty().bind(notReady.or(noFileSelected));
         delete.disableProperty().bind(notReady.or(nothingToDelete));
         upload.getStyleClass().add(Styles.ACCENT);
 
-        return new FlowPane(8, 8, refresh, upload, newFolder, download, delete);
+        return new FlowPane(8, 8, refresh, upload, newFolder, download, edit, delete);
     }
 
     private Button toolButton(String messageKey, Ikon icon, Runnable action) {

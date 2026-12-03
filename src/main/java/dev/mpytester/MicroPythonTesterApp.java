@@ -6,6 +6,7 @@ import atlantafx.base.theme.Styles;
 import dev.mpytester.ui.Messages;
 import dev.mpytester.ui.view.BoardFilesView;
 import dev.mpytester.ui.view.DeviceBar;
+import dev.mpytester.ui.view.EditorView;
 import dev.mpytester.ui.view.EnvironmentBar;
 import dev.mpytester.ui.view.FirmwareView;
 import dev.mpytester.ui.view.MainView;
@@ -40,13 +41,22 @@ public final class MicroPythonTesterApp extends Application {
                     context.platform().displayName());
         }
 
+        EditorView editorView = new EditorView(context.editorViewModel());
         MainView root = new MainView(
                 new DeviceBar(context.deviceViewModel(), createThemeToggle()),
                 new ReplView(context.replViewModel(), context.deviceViewModel()),
                 new FirmwareView(context.firmwareViewModel(), context.activityLog()),
                 new PackagesView(context.packagesViewModel(), context.activityLog()),
                 new BoardFilesView(context.boardFilesViewModel(), context.activityLog()),
+                editorView,
                 new EnvironmentBar(context.environmentViewModel(), url -> getHostServices().showDocument(url)));
+
+        // Editing a board file opens the editor tab; the editor can lead back to the file tree.
+        context.boardFilesViewModel().setEditHandler((file, localCopy) -> {
+            context.editorViewModel().openBoardFile(file, localCopy);
+            root.showEditor();
+        });
+        editorView.setOnBackToBoardFiles(root::showBoardFiles);
 
         Scene scene = new Scene(root, 1100, 700);
         scene.getStylesheets().add(
