@@ -29,4 +29,12 @@ public interface HostPlatform {
 
     /** Per-user directory where the application may store its data (venv, firmware cache...). */
     Path applicationDataDirectory();
+
+    /**
+     * Advice shown to the user when {@code python -m venv} fails, for systems where that has a
+     * well-known cause. Empty when there is nothing specific to say.
+     */
+    default String venvFailureHint() {
+        return "";
+    }
 }

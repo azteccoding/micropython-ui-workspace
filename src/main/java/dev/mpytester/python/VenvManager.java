@@ -8,8 +8,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Creates and maintains the private Python virtual environment of the application.
@@ -73,7 +75,27 @@ public final class VenvManager {
         Files.createDirectories(venvDirectory.getParent());
         List<String> command = new ArrayList<>(python.command());
         command.addAll(List.of("-m", "venv", venvDirectory.toString()));
-        requireSuccess(processRunner.run(command, CREATE_TIMEOUT, log), "python -m venv");
+        ProcessResult result = processRunner.run(command, CREATE_TIMEOUT, log);
+        if (!result.isSuccess()) {
+            // A failed attempt can leave a half-built folder behind (an interpreter without pip)
+            // that would later be mistaken for a working environment.
+            deleteRecursively(venvDirectory);
+            String hint = platform.venvFailureHint();
+            throw new PythonEnvironmentException("python -m venv failed with exit code " + result.exitCode()
+                    + (hint.isEmpty() ? "" : ". " + hint));
+        }
+    }
+
+    private static void deleteRecursively(Path directory) throws IOException {
+        if (!Files.exists(directory)) {
+            return;
+        }
+        try (Stream<Path> entries = Files.walk(directory)) {
+            // Deepest paths first, so that every folder is empty when its turn comes.
+            for (Path entry : entries.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(entry);
+            }
+        }
     }
 
     private boolean isInstalled(Path venvPython, String packageName) throws IOException, InterruptedException {

@@ -31,7 +31,8 @@ public final class JSerialCommConnection implements SerialConnection {
         port.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, READ_TIMEOUT_MILLIS, 0);
         if (!port.openPort()) {
             throw new SerialConnectionException(
-                    "Could not open " + info.systemName() + ". Is it in use by another program?");
+                    "Could not open " + info.systemName()
+                            + ". It may be in use by another program, or you may lack permission to use it.");
         }
         JSerialCommConnection connection = new JSerialCommConnection(port, listener);
         connection.open = true;

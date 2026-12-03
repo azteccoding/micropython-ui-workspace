@@ -158,7 +158,7 @@ Decisiones de diseño que conviene conocer antes de modificarlo:
 
 ## Tests
 
-`mvnw.cmd test` ejecuta 178 tests unitarios que cubren el emulador de terminal, el mapeo de
+`mvnw.cmd test` ejecuta 179 tests unitarios que cubren el emulador de terminal, el mapeo de
 teclado, el análisis de las páginas de micropython.org, la descarga con caché, la creación del
 entorno virtual, pip, la construcción de los comandos de `esptool` y `mpremote`, el flujo de
 grabación, la gestión de archivos de la placa, la detección de dispositivos y los modelos de

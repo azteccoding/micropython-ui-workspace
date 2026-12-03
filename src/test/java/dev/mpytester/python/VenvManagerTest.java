@@ -96,6 +96,24 @@ class VenvManagerTest {
     }
 
     @Test
+    void aFailedCreationLeavesNoHalfBuiltEnvironment() {
+        FakeProcessRunner runner = new FakeProcessRunner(command -> {
+            String line = String.join(" ", command);
+            if (line.endsWith("--version")) {
+                return new ProcessResult(0, "Python 3.12.4");
+            }
+            // Like Ubuntu without python3-venv: the folder is created, then ensurepip fails.
+            createVenvOnDisk();
+            return new ProcessResult(1, "ensurepip is not available");
+        });
+
+        assertThatThrownBy(() -> managerWith(runner).ensureReady(log::add))
+                .isInstanceOf(PythonEnvironmentException.class)
+                .hasMessageContaining("python -m venv failed");
+        assertThat(venvDirectory).doesNotExist();
+    }
+
+    @Test
     void reportsAFailedInstallation() throws Exception {
         createVenvOnDisk();
         FakeProcessRunner runner = new FakeProcessRunner(command -> new ProcessResult(1, "network error"));
