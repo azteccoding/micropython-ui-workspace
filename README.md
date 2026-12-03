@@ -20,7 +20,7 @@ abre la consola interactiva (`>>>`) para escribirle directamente.
 | **Entorno virtual de Python** | Si el equipo tiene Python 3.10 o superior, al arrancar crea sola un `venv` propio e instala dentro `esptool` y `mpremote`. No toca tu instalación de Python. |
 | **Librerías de Python** | Pestaña para instalar paquetes en ese `venv`, igual que `pip install`: por nombre, con versión fija o pegando el enlace de un repositorio de GitHub. Muestra lo instalado y permite desinstalar. |
 | **Archivos de la placa** | Pestaña con el árbol de archivos de la placa: subir archivos elegidos en el PC, descargar, crear carpetas y eliminar. También instala librerías de MicroPython en la placa con `mip` (por nombre o enlace de GitHub). |
-| **Editor rápido** | El botón *Modificar* de la pestaña anterior abre el archivo seleccionado en una pestaña **Editor** (verde sobre negro, letra de consola). Sirve para cambios pequeños, como corregir un valor: *Subir a la placa* (o Ctrl+S) lo devuelve a su sitio, y *Guardar en este equipo* deja una copia en la carpeta que elijas. *Volver a archivos de la placa* cierra el editor y descarta el texto; el archivo de la placa no se toca. |
+| **Editor rápido** | El botón *Modificar* de la pestaña anterior abre el archivo seleccionado en una pestaña de editor propia (verde sobre negro, letra de consola); puedes tener varios archivos abiertos a la vez, y volver a pulsar *Modificar* sobre uno ya abierto solo te lleva a su pestaña. Sirve para cambios pequeños, como corregir un valor: *Subir a la placa* (o Ctrl+S) lo devuelve a su sitio, y *Guardar en este equipo* deja una copia en la carpeta que elijas. *Descartar cambios* devuelve el texto a como está en la placa, *Volver a archivos de la placa* cambia de pestaña sin cerrar nada, y la ✕ de la pestaña cierra el editor y desecha su copia de trabajo; el archivo de la placa no se toca. |
 
 ## Requisitos
 
@@ -170,7 +170,7 @@ Decisiones de diseño que conviene conocer antes de modificarlo:
 
 ## Tests
 
-`./mvnw test` ejecuta 195 tests unitarios que cubren el emulador de terminal, el mapeo de
+`./mvnw test` ejecuta 197 tests unitarios que cubren el emulador de terminal, el mapeo de
 teclado, el análisis de las páginas de micropython.org, la descarga con caché, la creación del
 entorno virtual, pip, la construcción de los comandos de `esptool` y `mpremote`, el flujo de
 grabación, la gestión de archivos de la placa, la detección de dispositivos y los modelos de

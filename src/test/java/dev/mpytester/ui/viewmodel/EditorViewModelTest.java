@@ -59,7 +59,7 @@ class EditorViewModelTest {
 
     @BeforeEach
     void setUp() {
-        viewModel = new EditorViewModel(board, directory.resolve("staging"), new ActivityLog(Runnable::run));
+        viewModel = new EditorViewModel(board, new ActivityLog(Runnable::run));
     }
 
     private void openConfigWith(String content) throws IOException {
@@ -84,6 +84,7 @@ class EditorViewModelTest {
         assertThat(viewModel.textProperty().get()).isEqualTo("DELAY = 500\nNAME = 'led'\n");
         assertThat(viewModel.fileNameProperty().get()).isEqualTo("config.py");
         assertThat(viewModel.boardDirectoryProperty().get()).isEqualTo("/lib");
+        assertThat(viewModel.boardPath()).isEqualTo("/lib/config.py");
         assertThat(viewModel.modifiedProperty().get()).isFalse();
         assertThat(viewModel.canUploadBinding().get()).isTrue();
     }
@@ -161,12 +162,27 @@ class EditorViewModelTest {
     }
 
     @Test
+    void discardingChangesRestoresTheTextTheBoardHas() throws IOException {
+        openConfigWith("DELAY = 500\n");
+        viewModel.textProperty().set("DELAY = 250\n");
+        viewModel.uploadToBoard();
+        board.finishUpload();
+        viewModel.textProperty().set("DELAY = 1\n");
+
+        viewModel.discardChanges();
+
+        assertThat(viewModel.textProperty().get()).isEqualTo("DELAY = 250\n");
+        assertThat(viewModel.modifiedProperty().get()).isFalse();
+        assertThat(viewModel.fileNameProperty().get()).isEqualTo("config.py");
+    }
+
+    @Test
     void closingDiscardsTheDocumentAndItsWorkingCopyButNotTheSavedCopy() throws IOException {
         openConfigWith("DELAY = 500\n");
         viewModel.textProperty().set("DELAY = 250\n");
         viewModel.uploadToBoard();
         board.finishUpload();
-        Path workingCopy = directory.resolve("staging").resolve("config.py");
+        Path workingCopy = directory.resolve("config.py");
         Path savedCopy = directory.resolve("backup.py");
         viewModel.saveAs(savedCopy);
         assertThat(workingCopy).exists();

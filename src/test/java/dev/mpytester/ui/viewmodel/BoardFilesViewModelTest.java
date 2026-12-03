@@ -156,14 +156,29 @@ class BoardFilesViewModelTest {
         BoardFile selected = new BoardFile("/lib/a.py", false, 900);
         viewModel.selectedFileProperty().set(selected);
         List<String> opened = new ArrayList<>();
-        viewModel.setEditHandler((file, localCopy) ->
+        viewModel.setEditHandlers(file -> false, (file, localCopy) ->
                 opened.add(file.path() + " <- " + directory.relativize(localCopy).toString().replace('\\', '/')));
 
         viewModel.editSelected();
 
         assertThat(mpremoteCommands().get(0)).startsWith("fs cp :/lib/a.py ");
-        assertThat(opened).containsExactly("/lib/a.py <- editor/a.py");
-        assertThat(directory.resolve("editor")).isDirectory();
+        assertThat(opened).containsExactly("/lib/a.py <- editor/lib/a.py");
+        assertThat(directory.resolve("editor").resolve("lib")).isDirectory();
+    }
+
+    @Test
+    void aFileThatIsAlreadyOpenIsShownInsteadOfBeingDownloadedAgain() {
+        plugBoard();
+        viewModel.selectedFileProperty().set(new BoardFile("/boot.py", false, 139));
+        List<String> events = new ArrayList<>();
+        viewModel.setEditHandlers(
+                file -> events.add("show " + file.path()),
+                (file, localCopy) -> events.add("open " + file.path()));
+
+        viewModel.editSelected();
+
+        assertThat(events).containsExactly("show /boot.py");
+        assertThat(runner.commands()).isEmpty();
     }
 
     @Test

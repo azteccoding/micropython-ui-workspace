@@ -1,9 +1,12 @@
 package dev.mpytester.ui.view;
 
 import dev.mpytester.ui.Messages;
+import java.util.HashMap;
+import java.util.Map;
 import javafx.scene.Node;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
@@ -13,46 +16,63 @@ public final class MainView extends BorderPane {
 
     private final TabPane tabs;
     private final Tab boardFilesTab;
-    private final Tab editorTab;
+    /** The open editor tabs, by the path their file has on the board. */
+    private final Map<String, Tab> editorTabs = new HashMap<>();
 
     public MainView(DeviceBar deviceBar, ReplView replView, FirmwareView firmwareView,
-                    PackagesView packagesView, BoardFilesView boardFilesView, EditorView editorView,
-                    EnvironmentBar environmentBar) {
+                    PackagesView packagesView, BoardFilesView boardFilesView, EnvironmentBar environmentBar) {
         boardFilesTab = tab("tab.boardFiles", new FontIcon(Material2AL.FOLDER_OPEN), boardFilesView);
-        editorTab = tab("tab.editor", new FontIcon(Material2AL.EDIT), editorView);
         tabs = new TabPane(
                 tab("tab.repl", new FontIcon(Material2AL.CODE), replView),
                 tab("tab.firmware", new FontIcon(Material2AL.FLASH_ON), firmwareView),
                 tab("tab.packages", new FontIcon(Material2AL.EXTENSION), packagesView),
                 boardFilesTab);
-        // Only the editor tab can be closed. Its close button goes through the editor, which
-        // may ask for confirmation and then calls closeEditor().
+        // The tool tabs are permanent; only the editor tabs added later can be closed.
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
         tabs.getTabs().forEach(tab -> tab.setClosable(false));
-        editorTab.setClosable(true);
-        editorTab.setOnCloseRequest(event -> {
-            event.consume();
-            editorView.close();
-        });
 
         setTop(deviceBar);
         setCenter(tabs);
         setBottom(environmentBar);
     }
 
-    /** Shows the editor tab, which only exists once a file has been opened for editing. */
-    public void showEditor() {
-        if (!tabs.getTabs().contains(editorTab)) {
-            tabs.getTabs().add(editorTab);
+    /**
+     * Brings the editor of a board file to the front.
+     *
+     * @return {@code false} when that file has no editor open
+     */
+    public boolean showEditor(String boardPath) {
+        Tab tab = editorTabs.get(boardPath);
+        if (tab == null) {
+            return false;
         }
-        tabs.getSelectionModel().select(editorTab);
-        editorTab.getContent().requestFocus();
+        tabs.getSelectionModel().select(tab);
+        tab.getContent().requestFocus();
+        return true;
     }
 
-    /** Removes the editor tab and goes back to the board files. */
-    public void closeEditor() {
-        tabs.getSelectionModel().select(boardFilesTab);
-        tabs.getTabs().remove(editorTab);
+    /** Adds a tab for a new editor, next to the other tabs, and shows it. */
+    public void addEditor(String boardPath, EditorView editor) {
+        Tab tab = new Tab();
+        tab.textProperty().bind(editor.titleBinding());
+        tab.setGraphic(new FontIcon(Material2AL.EDIT));
+        tab.setTooltip(new Tooltip(boardPath));
+        tab.setContent(editor);
+        // The close button goes through the editor, which may ask for confirmation first.
+        tab.setOnCloseRequest(event -> {
+            event.consume();
+            editor.close();
+        });
+        editor.setOnBackToBoardFiles(() -> tabs.getSelectionModel().select(boardFilesTab));
+        editor.setOnClosed(() -> {
+            editorTabs.remove(boardPath);
+            tabs.getSelectionModel().select(boardFilesTab);
+            tabs.getTabs().remove(tab);
+        });
+
+        editorTabs.put(boardPath, tab);
+        tabs.getTabs().add(tab);
+        showEditor(boardPath);
     }
 
     private static Tab tab(String titleKey, Node icon, Node content) {

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -52,6 +53,7 @@ public final class BoardFilesViewModel implements BoardTransfer {
     private final ActivityLog log;
     private final AppThreads threads;
     private final Path editingDirectory;
+    private Predicate<BoardFile> showIfAlreadyOpen = file -> false;
     private BiConsumer<BoardFile, Path> editHandler = (file, localCopy) -> { };
 
     private final ObservableList<BoardFile> files = FXCollections.observableArrayList();
@@ -125,25 +127,38 @@ public final class BoardFilesViewModel implements BoardTransfer {
                 port -> service.upload(port, localFiles, remoteDirectory, log::append));
     }
 
-    /** Registers who receives a file fetched by {@link #editSelected()}: the entry and its local copy. */
-    public void setEditHandler(BiConsumer<BoardFile, Path> editHandler) {
+    /**
+     * Registers the editor side of {@link #editSelected()}.
+     *
+     * @param showIfAlreadyOpen brings the editor of a file to the front and returns {@code true}
+     *                          when that file is already being edited
+     * @param editHandler       receives a file that was fetched for editing and its local copy
+     */
+    public void setEditHandlers(Predicate<BoardFile> showIfAlreadyOpen, BiConsumer<BoardFile, Path> editHandler) {
+        this.showIfAlreadyOpen = showIfAlreadyOpen;
         this.editHandler = editHandler;
     }
 
-    /** Copies the selected file into the editing directory and hands it to the edit handler. */
+    /**
+     * Opens the selected file for editing: copies it into the editing directory and hands it
+     * to the edit handler. A file that is already open is only brought to the front, so the
+     * same file never has two editors.
+     */
     public void editSelected() {
         BoardFile selected = selectedFile.get();
-        if (selected == null || selected.directory()) {
+        if (selected == null || selected.directory() || showIfAlreadyOpen.test(selected)) {
             return;
         }
-        Path localCopy = editingDirectory.resolve(selected.name());
+        // The working copies mirror the board paths, so /a.py and /lib/a.py do not collide.
+        Path localFolder = editingDirectory.resolve(selected.parentPath().substring(1));
+        Path localCopy = localFolder.resolve(selected.name());
         execute(Status.DOWNLOADING, Status.IDLE, () -> editHandler.accept(selected, localCopy), port -> {
             try {
-                Files.createDirectories(editingDirectory);
+                Files.createDirectories(localFolder);
             } catch (IOException e) {
-                throw new BoardFileException("Could not create " + editingDirectory + ": " + e.getMessage(), e);
+                throw new BoardFileException("Could not create " + localFolder + ": " + e.getMessage(), e);
             }
-            service.download(port, selected, editingDirectory, log::append);
+            service.download(port, selected, localFolder, log::append);
         });
     }
 

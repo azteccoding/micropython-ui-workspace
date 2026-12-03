@@ -20,8 +20,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * State and behaviour of the quick editor: one file of the board that can be corrected and
- * sent straight back, and optionally saved to a file of the computer.
+ * State and behaviour of one quick editor tab: a file of the board that can be corrected and
+ * sent straight back, and optionally saved to a file of the computer. Every open file has
+ * its own instance.
  *
  * <p>It is meant for small fixes (a typo, a constant) that would be tedious to make in an
  * external editor and upload again, not as a replacement for a development environment.
@@ -38,7 +39,8 @@ public final class EditorViewModel {
     private static final Logger LOG = LoggerFactory.getLogger(EditorViewModel.class);
 
     private final BoardTransfer board;
-    private final Path stagingDirectory;
+    /** Copy of the board file kept on the computer; it is what gets uploaded. */
+    private Path workingCopy;
     private final ActivityLog log;
 
     private final StringProperty text = new SimpleStringProperty("");
@@ -54,12 +56,10 @@ public final class EditorViewModel {
     private String unmodifiedText = "";
 
     /**
-     * @param board            sends the document to the board
-     * @param stagingDirectory folder of the computer where the copy sent to the board is written
+     * @param board sends the document to the board
      */
-    public EditorViewModel(BoardTransfer board, Path stagingDirectory, ActivityLog log) {
+    public EditorViewModel(BoardTransfer board, ActivityLog log) {
         this.board = board;
-        this.stagingDirectory = stagingDirectory;
         this.log = log;
         this.canUpload = board.readyBinding().and(fileName.isNotEmpty());
         text.addListener((observable, previous, current) -> {
@@ -78,6 +78,12 @@ public final class EditorViewModel {
     /** Name the document has on the board; empty while no file is open. */
     public ReadOnlyStringProperty fileNameProperty() {
         return fileName.getReadOnlyProperty();
+    }
+
+    /** Absolute path of the document on the board, e.g. {@code /lib/config.py}. */
+    public String boardPath() {
+        String directory = boardDirectory.get();
+        return (directory.endsWith(BoardFile.ROOT_PATH) ? directory : directory + "/") + fileName.get();
     }
 
     /** Directory of the board the document is uploaded to. */
@@ -117,6 +123,7 @@ public final class EditorViewModel {
             String content = normalizeLineEndings(Files.readString(localCopy, StandardCharsets.UTF_8));
             unmodifiedText = content;
             text.set(content);
+            workingCopy = localCopy;
             fileName.set(file.name());
             boardDirectory.set(file.parentPath());
             localFile.set(null);
@@ -127,18 +134,25 @@ public final class EditorViewModel {
         }
     }
 
+    /** Throws away the changes that were not uploaded: the text goes back to what the board has. */
+    public void discardChanges() {
+        text.set(unmodifiedText);
+        status.set(Status.EDITING);
+    }
+
     /**
      * Closes the document: the text and the working copy kept on the computer are discarded.
      * The file on the board is not touched, so changes that were not uploaded are lost.
      */
     public void close() {
-        if (!fileName.get().isEmpty()) {
+        if (workingCopy != null) {
             try {
-                Files.deleteIfExists(stagingDirectory.resolve(fileName.get()));
+                Files.deleteIfExists(workingCopy);
             } catch (IOException e) {
                 LOG.debug("Could not delete the working copy", e); // a leftover copy is harmless
             }
         }
+        workingCopy = null;
         unmodifiedText = "";
         text.set("");
         fileName.set("");
@@ -169,10 +183,9 @@ public final class EditorViewModel {
         if (!canUpload.get()) {
             return;
         }
-        Path staged = stagingDirectory.resolve(fileName.get());
+        Path staged = workingCopy;
         String uploadedText = text.get();
         try {
-            Files.createDirectories(stagingDirectory);
             write(staged);
         } catch (IOException e) {
             fail("Could not prepare " + staged, e);

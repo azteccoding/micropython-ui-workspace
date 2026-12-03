@@ -46,7 +46,6 @@ public final class AppContext implements AutoCloseable {
     private final FirmwareViewModel firmwareViewModel;
     private final PackagesViewModel packagesViewModel;
     private final BoardFilesViewModel boardFilesViewModel;
-    private final EditorViewModel editorViewModel;
 
     public AppContext() {
         // Infrastructure. Porting to another OS starts by providing another HostPlatform here.
@@ -77,7 +76,6 @@ public final class AppContext implements AutoCloseable {
         packagesViewModel = new PackagesViewModel(pipService, activityLog, threads);
         boardFilesViewModel = new BoardFilesViewModel(boardFileService, deviceViewModel, activityLog, threads,
                 paths.editorDirectory());
-        editorViewModel = new EditorViewModel(boardFilesViewModel, paths.editorDirectory(), activityLog);
 
         deviceMonitor.addListener(deviceViewModel);
         // The package list can only be read once the virtual environment exists.
@@ -133,7 +131,8 @@ public final class AppContext implements AutoCloseable {
         return boardFilesViewModel;
     }
 
-    public EditorViewModel editorViewModel() {
-        return editorViewModel;
+    /** Creates the view model of a new editor tab; every file being edited has its own. */
+    public EditorViewModel newEditorViewModel() {
+        return new EditorViewModel(boardFilesViewModel, activityLog);
     }
 }

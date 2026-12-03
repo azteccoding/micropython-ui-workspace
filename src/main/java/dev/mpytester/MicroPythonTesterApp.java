@@ -12,6 +12,7 @@ import dev.mpytester.ui.view.FirmwareView;
 import dev.mpytester.ui.view.MainView;
 import dev.mpytester.ui.view.PackagesView;
 import dev.mpytester.ui.view.ReplView;
+import dev.mpytester.ui.viewmodel.EditorViewModel;
 import java.util.Objects;
 import javafx.application.Application;
 import javafx.scene.Scene;
@@ -41,22 +42,22 @@ public final class MicroPythonTesterApp extends Application {
                     context.platform().displayName());
         }
 
-        EditorView editorView = new EditorView(context.editorViewModel());
         MainView root = new MainView(
                 new DeviceBar(context.deviceViewModel(), createThemeToggle()),
                 new ReplView(context.replViewModel(), context.deviceViewModel()),
                 new FirmwareView(context.firmwareViewModel(), context.activityLog()),
                 new PackagesView(context.packagesViewModel(), context.activityLog()),
                 new BoardFilesView(context.boardFilesViewModel(), context.activityLog()),
-                editorView,
                 new EnvironmentBar(context.environmentViewModel(), url -> getHostServices().showDocument(url)));
 
-        // Editing a board file opens the editor tab; closing the editor leads back to the file tree.
-        context.boardFilesViewModel().setEditHandler((file, localCopy) -> {
-            context.editorViewModel().openBoardFile(file, localCopy);
-            root.showEditor();
-        });
-        editorView.setOnClosed(root::closeEditor);
+        // Editing a board file opens it in an editor tab of its own, or shows the one it already has.
+        context.boardFilesViewModel().setEditHandlers(
+                file -> root.showEditor(file.path()),
+                (file, localCopy) -> {
+                    EditorViewModel editor = context.newEditorViewModel();
+                    editor.openBoardFile(file, localCopy);
+                    root.addEditor(file.path(), new EditorView(editor));
+                });
 
         Scene scene = new Scene(root, 1100, 700);
         scene.getStylesheets().add(
