@@ -25,7 +25,15 @@ public final class MainView extends BorderPane {
                 tab("tab.firmware", new FontIcon(Material2AL.FLASH_ON), firmwareView),
                 tab("tab.packages", new FontIcon(Material2AL.EXTENSION), packagesView),
                 boardFilesTab);
-        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        // Only the editor tab can be closed. Its close button goes through the editor, which
+        // may ask for confirmation and then calls closeEditor().
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
+        tabs.getTabs().forEach(tab -> tab.setClosable(false));
+        editorTab.setClosable(true);
+        editorTab.setOnCloseRequest(event -> {
+            event.consume();
+            editorView.close();
+        });
 
         setTop(deviceBar);
         setCenter(tabs);
@@ -41,8 +49,10 @@ public final class MainView extends BorderPane {
         editorTab.getContent().requestFocus();
     }
 
-    public void showBoardFiles() {
+    /** Removes the editor tab and goes back to the board files. */
+    public void closeEditor() {
         tabs.getSelectionModel().select(boardFilesTab);
+        tabs.getTabs().remove(editorTab);
     }
 
     private static Tab tab(String titleKey, Node icon, Node content) {

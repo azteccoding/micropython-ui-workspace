@@ -13,7 +13,9 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.effect.BlendMode;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
@@ -51,7 +53,7 @@ public final class EditorView extends VBox {
 
     private final EditorViewModel viewModel;
     private final TextArea editor = new TextArea();
-    private Runnable onBackToBoardFiles = () -> { };
+    private Runnable onClosed = () -> { };
     private boolean caretThickened;
 
     public EditorView(EditorViewModel viewModel) {
@@ -63,9 +65,9 @@ public final class EditorView extends VBox {
         setPadding(new Insets(16));
     }
 
-    /** Sets what the "Back to board files" button does. */
-    public void setOnBackToBoardFiles(Runnable onBackToBoardFiles) {
-        this.onBackToBoardFiles = onBackToBoardFiles;
+    /** Sets what happens after the "Back to board files" button has closed the document. */
+    public void setOnClosed(Runnable onClosed) {
+        this.onClosed = onClosed;
     }
 
     /** Focusing the tab content puts the caret in the text. */
@@ -122,7 +124,7 @@ public final class EditorView extends VBox {
     private Node createToolBar() {
         Button upload = toolButton("editor.upload", Material2AL.CLOUD_UPLOAD, viewModel::uploadToBoard);
         Button save = toolButton("editor.save", Material2MZ.SAVE, this::chooseFileToSave);
-        Button back = toolButton("editor.back", Material2AL.ARROW_BACK, () -> onBackToBoardFiles.run());
+        Button back = toolButton("editor.back", Material2AL.ARROW_BACK, this::close);
 
         upload.getStyleClass().add(Styles.ACCENT);
         upload.disableProperty().bind(viewModel.canUploadBinding().not());
@@ -178,6 +180,25 @@ public final class EditorView extends VBox {
     }
 
     // ------------------------------------------------------------------ dialogs
+
+    /**
+     * Closes the document and leaves the tab; used by the "Back to board files" button and by
+     * the close button of the tab. Changes that were not uploaded would be lost, so in that
+     * case the user is asked first.
+     */
+    public void close() {
+        if (viewModel.modifiedProperty().get()) {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("editor.back.confirm"),
+                    ButtonType.OK, ButtonType.CANCEL);
+            alert.initOwner(getScene().getWindow());
+            alert.setHeaderText(null);
+            if (alert.showAndWait().filter(ButtonType.OK::equals).isEmpty()) {
+                return;
+            }
+        }
+        viewModel.close();
+        onClosed.run();
+    }
 
     private void chooseFileToSave() {
         FileChooser chooser = new FileChooser();

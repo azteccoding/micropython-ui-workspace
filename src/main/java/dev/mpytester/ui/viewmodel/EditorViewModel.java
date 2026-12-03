@@ -127,6 +127,27 @@ public final class EditorViewModel {
         }
     }
 
+    /**
+     * Closes the document: the text and the working copy kept on the computer are discarded.
+     * The file on the board is not touched, so changes that were not uploaded are lost.
+     */
+    public void close() {
+        if (!fileName.get().isEmpty()) {
+            try {
+                Files.deleteIfExists(stagingDirectory.resolve(fileName.get()));
+            } catch (IOException e) {
+                LOG.debug("Could not delete the working copy", e); // a leftover copy is harmless
+            }
+        }
+        unmodifiedText = "";
+        text.set("");
+        fileName.set("");
+        boardDirectory.set(BoardFile.ROOT_PATH);
+        localFile.set(null);
+        modified.set(false);
+        status.set(Status.EDITING);
+    }
+
     // ------------------------------------------------------------------ saving and uploading
 
     /**
