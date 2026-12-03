@@ -5,8 +5,11 @@ import dev.mpytester.board.BoardFileException;
 import dev.mpytester.board.BoardFileService;
 import dev.mpytester.serial.SerialPortInfo;
 import dev.mpytester.ui.AppThreads;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.BiConsumer;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -27,8 +30,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Every operation follows the same sequence: release the serial port (mpremote needs it),
  * run the tool in the background, reload the file tree and reconnect the REPL.
+ *
+ * <p>It also serves the text editor: {@link #editSelected()} fetches a file for editing and
+ * {@link BoardTransfer} lets the editor send its content back to the board.
  */
-public final class BoardFilesViewModel {
+public final class BoardFilesViewModel implements BoardTransfer {
 
     /** What the screen is doing; the view translates it into a status message. */
     public enum Status { IDLE, LOADING, UPLOADING, DOWNLOADING, DELETING, CREATING_DIRECTORY, INSTALLING, DONE, FAILED }
@@ -45,6 +51,8 @@ public final class BoardFilesViewModel {
     private final DeviceViewModel device;
     private final ActivityLog log;
     private final AppThreads threads;
+    private final Path editingDirectory;
+    private BiConsumer<BoardFile, Path> editHandler = (file, localCopy) -> { };
 
     private final ObservableList<BoardFile> files = FXCollections.observableArrayList();
     private final ObjectProperty<BoardFile> selectedFile = new SimpleObjectProperty<>();
@@ -53,12 +61,17 @@ public final class BoardFilesViewModel {
     private final ReadOnlyObjectWrapper<Status> status = new ReadOnlyObjectWrapper<>(Status.IDLE);
     private final BooleanBinding ready;
 
+    /**
+     * @param editingDirectory folder of the computer that receives the working copies of the
+     *                         files opened with {@link #editSelected()}
+     */
     public BoardFilesViewModel(BoardFileService service, DeviceViewModel device, ActivityLog log,
-                               AppThreads threads) {
+                               AppThreads threads, Path editingDirectory) {
         this.service = service;
         this.device = device;
         this.log = log;
         this.threads = threads;
+        this.editingDirectory = editingDirectory;
         this.ready = busy.not().and(device.selectedPortProperty().isNotNull());
     }
 
@@ -86,6 +99,7 @@ public final class BoardFilesViewModel {
     }
 
     /** True when a board is selected and no operation is running. */
+    @Override
     public BooleanBinding readyBinding() {
         return ready;
     }
@@ -102,8 +116,35 @@ public final class BoardFilesViewModel {
         if (localFiles.isEmpty()) {
             return;
         }
-        String directory = targetDirectory();
-        execute(Status.UPLOADING, Status.DONE, port -> service.upload(port, localFiles, directory, log::append));
+        upload(localFiles, targetDirectory(), () -> { });
+    }
+
+    @Override
+    public void upload(List<Path> localFiles, String remoteDirectory, Runnable onSuccess) {
+        execute(Status.UPLOADING, Status.DONE, onSuccess,
+                port -> service.upload(port, localFiles, remoteDirectory, log::append));
+    }
+
+    /** Registers who receives a file fetched by {@link #editSelected()}: the entry and its local copy. */
+    public void setEditHandler(BiConsumer<BoardFile, Path> editHandler) {
+        this.editHandler = editHandler;
+    }
+
+    /** Copies the selected file into the editing directory and hands it to the edit handler. */
+    public void editSelected() {
+        BoardFile selected = selectedFile.get();
+        if (selected == null || selected.directory()) {
+            return;
+        }
+        Path localCopy = editingDirectory.resolve(selected.name());
+        execute(Status.DOWNLOADING, Status.IDLE, () -> editHandler.accept(selected, localCopy), port -> {
+            try {
+                Files.createDirectories(editingDirectory);
+            } catch (IOException e) {
+                throw new BoardFileException("Could not create " + editingDirectory + ": " + e.getMessage(), e);
+            }
+            service.download(port, selected, editingDirectory, log::append);
+        });
     }
 
     /** Copies the selected file of the board into a folder of the computer. */
@@ -156,6 +197,13 @@ public final class BoardFilesViewModel {
      * file tree and gives the port back to the REPL.
      */
     private void execute(Status running, Status onSuccess, BoardAction action) {
+        execute(running, onSuccess, () -> { }, action);
+    }
+
+    /**
+     * @param afterSuccess runs on the UI thread once the action has succeeded and the port is free again
+     */
+    private void execute(Status running, Status onSuccess, Runnable afterSuccess, BoardAction action) {
         SerialPortInfo port = device.selectedPortProperty().get();
         if (port == null || busy.get()) {
             return;
@@ -181,6 +229,9 @@ public final class BoardFilesViewModel {
                     busy.set(false);
                     status.set(finalStatus);
                     device.endExclusiveUse(true);
+                    if (finalStatus == onSuccess) {
+                        afterSuccess.run();
+                    }
                 });
             }
         });

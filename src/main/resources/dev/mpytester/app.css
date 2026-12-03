@@ -55,3 +55,36 @@
     -fx-border-color: -color-border-muted;
     -fx-border-radius: 8;
 }
+
+/* Quick editor: green phosphor text on black, like an old terminal */
+.matrix-editor {
+    /* The font family is chosen in MonospaceFont, because it depends on what is installed. */
+    -fx-font-size: 15px;
+    -fx-control-inner-background: #000000;
+    -fx-background-color: #003b00, #000000;
+    -fx-background-insets: 0, 1;
+    -fx-text-fill: #00ff41;
+    -fx-prompt-text-fill: #008f11;
+    -fx-highlight-fill: #00ff41;
+    -fx-highlight-text-fill: #000000;
+}
+.matrix-editor:focused {
+    -fx-background-color: #00ff41, #000000;
+}
+.matrix-editor .content {
+    -fx-background-color: #000000;
+    -fx-padding: 10;
+    -fx-cursor: text;
+}
+/* Soft glow around the characters */
+.matrix-editor .text {
+    -fx-effect: dropshadow(gaussian, rgba(0, 255, 65, 0.55), 6, 0, 0, 0);
+}
+.matrix-editor .scroll-bar .thumb {
+    -fx-background-color: #008f11;
+}
+.matrix-editor .scroll-bar,
+.matrix-editor .scroll-bar .track,
+.matrix-editor .corner {
+    -fx-background-color: #000000;
+}
