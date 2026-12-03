@@ -1,5 +1,6 @@
 package dev.mpytester;
 
+import dev.mpytester.board.BoardFileService;
 import dev.mpytester.firmware.FirmwareCatalog;
 import dev.mpytester.firmware.FirmwareDownloader;
 import dev.mpytester.firmware.HttpFetcher;
@@ -11,6 +12,7 @@ import dev.mpytester.platform.HostPlatform;
 import dev.mpytester.platform.WindowsPlatform;
 import dev.mpytester.process.ProcessRunner;
 import dev.mpytester.process.SystemProcessRunner;
+import dev.mpytester.python.PipService;
 import dev.mpytester.python.PythonLocator;
 import dev.mpytester.python.VenvManager;
 import dev.mpytester.serial.DeviceMonitor;
@@ -18,9 +20,11 @@ import dev.mpytester.serial.JSerialCommConnection;
 import dev.mpytester.serial.JSerialCommPortScanner;
 import dev.mpytester.ui.AppThreads;
 import dev.mpytester.ui.viewmodel.ActivityLog;
+import dev.mpytester.ui.viewmodel.BoardFilesViewModel;
 import dev.mpytester.ui.viewmodel.DeviceViewModel;
 import dev.mpytester.ui.viewmodel.EnvironmentViewModel;
 import dev.mpytester.ui.viewmodel.FirmwareViewModel;
+import dev.mpytester.ui.viewmodel.PackagesViewModel;
 import dev.mpytester.ui.viewmodel.ReplViewModel;
 
 /**
@@ -39,6 +43,8 @@ public final class AppContext implements AutoCloseable {
     private final ReplViewModel replViewModel;
     private final EnvironmentViewModel environmentViewModel;
     private final FirmwareViewModel firmwareViewModel;
+    private final PackagesViewModel packagesViewModel;
+    private final BoardFilesViewModel boardFilesViewModel;
 
     public AppContext() {
         // Infrastructure. Porting to another OS starts by providing another HostPlatform here.
@@ -52,6 +58,8 @@ public final class AppContext implements AutoCloseable {
         VenvManager venvManager = new VenvManager(platform, new PythonLocator(platform, processRunner),
                 processRunner, paths.venvDirectory());
         FlashService flashService = new FlashService(venvManager, processRunner);
+        PipService pipService = new PipService(venvManager, processRunner);
+        BoardFileService boardFileService = new BoardFileService(venvManager, processRunner);
         FirmwareCatalog catalog = new MicroPythonOrgCatalog(http);
         FirmwareDownloader downloader = new FirmwareDownloader(http, paths.firmwareCacheDirectory());
         deviceMonitor = new DeviceMonitor(new JSerialCommPortScanner());
@@ -64,7 +72,16 @@ public final class AppContext implements AutoCloseable {
         firmwareViewModel = new FirmwareViewModel(catalog, downloader, flashService, deviceViewModel,
                 activityLog, threads);
 
+        packagesViewModel = new PackagesViewModel(pipService, activityLog, threads);
+        boardFilesViewModel = new BoardFilesViewModel(boardFileService, deviceViewModel, activityLog, threads);
+
         deviceMonitor.addListener(deviceViewModel);
+        // The package list can only be read once the virtual environment exists.
+        environmentViewModel.stateProperty().addListener((observable, previous, current) -> {
+            if (current == EnvironmentViewModel.State.READY) {
+                packagesViewModel.refresh();
+            }
+        });
     }
 
     /** Starts the background activity: USB detection, environment setup and the board catalog. */
@@ -102,5 +119,13 @@ public final class AppContext implements AutoCloseable {
 
     public FirmwareViewModel firmwareViewModel() {
         return firmwareViewModel;
+    }
+
+    public PackagesViewModel packagesViewModel() {
+        return packagesViewModel;
+    }
+
+    public BoardFilesViewModel boardFilesViewModel() {
+        return boardFilesViewModel;
     }
 }

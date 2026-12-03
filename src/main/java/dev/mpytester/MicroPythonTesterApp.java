@@ -4,10 +4,12 @@ import atlantafx.base.theme.PrimerDark;
 import atlantafx.base.theme.PrimerLight;
 import atlantafx.base.theme.Styles;
 import dev.mpytester.ui.Messages;
+import dev.mpytester.ui.view.BoardFilesView;
 import dev.mpytester.ui.view.DeviceBar;
 import dev.mpytester.ui.view.EnvironmentBar;
 import dev.mpytester.ui.view.FirmwareView;
 import dev.mpytester.ui.view.MainView;
+import dev.mpytester.ui.view.PackagesView;
 import dev.mpytester.ui.view.ReplView;
 import java.util.Objects;
 import javafx.application.Application;
@@ -42,6 +44,8 @@ public final class MicroPythonTesterApp extends Application {
                 new DeviceBar(context.deviceViewModel(), createThemeToggle()),
                 new ReplView(context.replViewModel(), context.deviceViewModel()),
                 new FirmwareView(context.firmwareViewModel(), context.activityLog()),
+                new PackagesView(context.packagesViewModel(), context.activityLog()),
+                new BoardFilesView(context.boardFilesViewModel(), context.activityLog()),
                 new EnvironmentBar(context.environmentViewModel(), url -> getHostServices().showDocument(url)));
 
         Scene scene = new Scene(root, 1100, 700);

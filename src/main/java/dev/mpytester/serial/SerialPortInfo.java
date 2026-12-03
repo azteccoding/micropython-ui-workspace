@@ -3,7 +3,8 @@ package dev.mpytester.serial;
 /**
  * Snapshot of a serial port known to the operating system.
  *
- * @param systemName  name used to open the port, e.g. {@code COM3}
+ * @param systemName  identifier used to open the port: {@code COM3} on Windows,
+ *                    {@code /dev/ttyUSB0} on Linux
  * @param description description reported by the driver, e.g. {@code "USB-SERIAL CH340 (COM3)"}
  * @param vendorId    USB vendor id, or {@link #NO_USB_ID} for non-USB ports
  * @param productId   USB product id, or {@link #NO_USB_ID} for non-USB ports

@@ -5,10 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.mpytester.flash.FlashListener.Step;
 import dev.mpytester.process.ProcessResult;
-import dev.mpytester.python.PythonLocator;
-import dev.mpytester.python.VenvManager;
-import dev.mpytester.testsupport.FakePlatform;
 import dev.mpytester.testsupport.FakeProcessRunner;
+import dev.mpytester.testsupport.TestVenv;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -31,18 +29,17 @@ class FlashServiceTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        FakePlatform platform = new FakePlatform(directory);
-        venvPython = platform.venvPythonExecutable(directory.resolve("venv"));
-        Files.createDirectories(venvPython.getParent());
-        Files.createFile(venvPython); // an existing, complete virtual environment
+        venvPython = TestVenv.pythonExecutable(directory);
         firmware = Files.writeString(directory.resolve("ESP32_GENERIC-20260824-v1.29.0.bin"), "image");
     }
 
     private FlashService serviceWith(FakeProcessRunner runner) {
-        FakePlatform platform = new FakePlatform(directory);
-        VenvManager venvManager = new VenvManager(platform, new PythonLocator(platform, runner), runner,
-                directory.resolve("venv"));
-        return new FlashService(venvManager, runner);
+        return new FlashService(TestVenv.existing(directory, runner), runner);
+    }
+
+    /** The commands sent to esptool, leaving out the environment checks that precede them. */
+    private static List<String> esptoolCommands(FakeProcessRunner runner) {
+        return runner.commandLines().stream().filter(line -> line.contains("-m esptool")).toList();
     }
 
     private FlashRequest request(Optional<ChipFamily> chip, boolean erase) {
@@ -58,8 +55,7 @@ class FlashServiceTest {
 
         String esptool = venvPython + " -m esptool --port COM3 ";
         assertThat(flashed).isEqualTo(ChipFamily.ESP32);
-        assertThat(runner.commandLines()).containsExactly(
-                venvPython + " -m pip show --quiet esptool",
+        assertThat(esptoolCommands(runner)).containsExactly(
                 esptool + "flash-id",
                 esptool + "--chip esp32 erase-flash",
                 esptool + "--chip esp32 --baud 460800 write-flash 0x1000 " + firmware);
@@ -75,7 +71,7 @@ class FlashServiceTest {
         serviceWith(runner).flash(request(Optional.of(ChipFamily.ESP32_C3), false), listener);
 
         assertThat(listener.steps).containsExactly(Step.PREPARING_TOOLS, Step.WRITING);
-        assertThat(runner.commandLines().get(1)).contains("--chip esp32c3").contains("write-flash 0x0");
+        assertThat(esptoolCommands(runner).get(0)).contains("--chip esp32c3").contains("write-flash 0x0");
     }
 
     @Test

@@ -43,7 +43,7 @@ class VenvManagerTest {
     }
 
     @Test
-    void createsTheEnvironmentAndInstallsEsptoolOnFirstRun() throws Exception {
+    void createsTheEnvironmentAndInstallsTheToolsOnFirstRun() throws Exception {
         FakeProcessRunner runner = new FakeProcessRunner(command -> {
             String line = String.join(" ", command);
             if (line.endsWith("--version")) {
@@ -66,7 +66,9 @@ class VenvManagerTest {
                 "py -3 --version",
                 "py -3 -m venv " + venvDirectory,
                 venvPython + " -m pip show --quiet esptool",
-                venvPython + " -m pip install --disable-pip-version-check --upgrade esptool");
+                venvPython + " -m pip install --disable-pip-version-check --upgrade esptool",
+                venvPython + " -m pip show --quiet mpremote",
+                venvPython + " -m pip install --disable-pip-version-check --upgrade mpremote");
         assertThat(log).contains("Successfully installed esptool");
     }
 
@@ -77,8 +79,10 @@ class VenvManagerTest {
 
         managerWith(runner).ensureReady(log::add);
 
-        // Only the package check runs: no Python lookup, no venv creation, no installation.
-        assertThat(runner.commandLines()).containsExactly(venvPython + " -m pip show --quiet esptool");
+        // Only the package checks run: no Python lookup, no venv creation, no installation.
+        assertThat(runner.commandLines()).containsExactly(
+                venvPython + " -m pip show --quiet esptool",
+                venvPython + " -m pip show --quiet mpremote");
     }
 
     @Test

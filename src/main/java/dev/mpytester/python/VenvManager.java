@@ -14,13 +14,13 @@ import java.util.function.Consumer;
 /**
  * Creates and maintains the private Python virtual environment of the application.
  *
- * <p>The environment isolates the Python tools the application depends on (currently only
- * {@code esptool}) from the user's own Python installation.
+ * <p>The environment isolates the Python tools the application depends on ({@code esptool}
+ * to flash firmware and {@code mpremote} to manage the files of the board) from the user's own Python installation.
  */
 public final class VenvManager {
 
     /** Python packages that must be installed inside the environment. */
-    public static final List<String> REQUIRED_PACKAGES = List.of("esptool");
+    public static final List<String> REQUIRED_PACKAGES = List.of("esptool", "mpremote");
 
     private static final Duration CREATE_TIMEOUT = Duration.ofMinutes(3);
     private static final Duration PIP_TIMEOUT = Duration.ofMinutes(10);

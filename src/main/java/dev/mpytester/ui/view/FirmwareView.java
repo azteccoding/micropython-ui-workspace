@@ -9,7 +9,6 @@ import dev.mpytester.ui.Messages;
 import dev.mpytester.ui.viewmodel.ActivityLog;
 import dev.mpytester.ui.viewmodel.FirmwareViewModel;
 import dev.mpytester.ui.viewmodel.FirmwareViewModel.Source;
-import dev.mpytester.ui.viewmodel.FirmwareViewModel.Status;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -18,20 +17,17 @@ import java.util.Optional;
 import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.util.StringConverter;
@@ -42,25 +38,18 @@ import org.kordamp.ikonli.material2.Material2MZ;
 /** Firmware screen: pick an image, flash it and follow the progress in the activity log. */
 public final class FirmwareView extends HBox {
 
-    private static final double FORM_WIDTH = 440;
-    private static final double LABEL_COLUMN_WIDTH = 110;
-
     private final FirmwareViewModel viewModel;
 
     public FirmwareView(FirmwareViewModel viewModel, ActivityLog log) {
         this.viewModel = viewModel;
 
-        VBox form = new VBox(16,
-                section("firmware.section.source", createSourceSwitch(), createOnlinePane(), createLocalPane()),
-                section("firmware.section.options", createOptionsPane()),
-                createFlashPane());
-        form.setMinWidth(FORM_WIDTH);
-        form.setMaxWidth(FORM_WIDTH);
+        VBox form = FormLayout.formColumn(new VBox(16,
+                FormLayout.section("firmware.section.source",
+                        createSourceSwitch(), createOnlinePane(), createLocalPane()),
+                FormLayout.section("firmware.section.options", createOptionsPane()),
+                createFlashPane()));
 
-        Node logPane = createLogPane(log);
-        HBox.setHgrow(logPane, Priority.ALWAYS);
-
-        getChildren().addAll(form, logPane);
+        getChildren().addAll(form, new ActivityLogPane(log));
         setSpacing(16);
         setPadding(new Insets(16));
     }
@@ -115,10 +104,10 @@ public final class FirmwareView extends HBox {
         previews.selectedProperty().bindBidirectional(viewModel.includePreviewsProperty());
         previews.setWrapText(true);
 
-        GridPane grid = formGrid();
-        addRow(grid, 0, "firmware.family", family);
-        addRow(grid, 1, "firmware.board", new HBox(8, grow(board), reload));
-        addRow(grid, 2, "firmware.version", version);
+        GridPane grid = FormLayout.grid();
+        FormLayout.addRow(grid, 0, "firmware.family", family);
+        FormLayout.addRow(grid, 1, "firmware.board", new HBox(8, FormLayout.grow(board), reload));
+        FormLayout.addRow(grid, 2, "firmware.version", version);
         grid.add(previews, 1, 3);
 
         showOnlyFor(grid, Source.ONLINE);
@@ -142,9 +131,9 @@ public final class FirmwareView extends HBox {
         file.setPromptText(Messages.get("firmware.file.prompt"));
         file.setConverter(new FileNameConverter());
 
-        GridPane grid = formGrid();
-        addRow(grid, 0, "firmware.folder", new HBox(8, grow(folder), browse));
-        addRow(grid, 1, "firmware.file", file);
+        GridPane grid = FormLayout.grid();
+        FormLayout.addRow(grid, 0, "firmware.folder", new HBox(8, FormLayout.grow(folder), browse));
+        FormLayout.addRow(grid, 1, "firmware.file", file);
 
         showOnlyFor(grid, Source.LOCAL_FOLDER);
         return grid;
@@ -186,8 +175,8 @@ public final class FirmwareView extends HBox {
         erase.selectedProperty().bindBidirectional(viewModel.eraseFirstProperty());
         erase.setWrapText(true);
 
-        GridPane grid = formGrid();
-        addRow(grid, 0, "firmware.chip", chip);
+        GridPane grid = FormLayout.grid();
+        FormLayout.addRow(grid, 0, "firmware.chip", chip);
         grid.add(erase, 1, 1);
         grid.disableProperty().bind(viewModel.busyProperty());
         return grid;
@@ -205,83 +194,9 @@ public final class FirmwareView extends HBox {
         progress.progressProperty().bind(viewModel.progressProperty());
         progress.visibleProperty().bind(viewModel.busyProperty());
 
-        Label status = new Label();
-        status.setWrapText(true);
-        status.textProperty().bind(Bindings.createStringBinding(
-                () -> Messages.get("firmware.status." + viewModel.statusProperty().get().name().toLowerCase()),
-                viewModel.statusProperty()));
-        viewModel.statusProperty().addListener((observable, previous, current) -> {
-            status.getStyleClass().removeAll(Styles.SUCCESS, Styles.DANGER);
-            if (current == Status.DONE) {
-                status.getStyleClass().add(Styles.SUCCESS);
-            } else if (current == Status.FAILED) {
-                status.getStyleClass().add(Styles.DANGER);
-            }
-        });
+        StatusLabel status = new StatusLabel("firmware.status", viewModel.statusProperty());
 
         return new VBox(10, flash, progress, status);
-    }
-
-    private Node createLogPane(ActivityLog log) {
-        Label title = new Label(Messages.get("firmware.log"));
-        title.getStyleClass().add(Styles.TEXT_BOLD);
-
-        Button clear = new Button(null, new FontIcon(Material2AL.DELETE_SWEEP));
-        clear.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
-        clear.setOnAction(event -> log.clear());
-
-        TextArea output = new TextArea();
-        output.setEditable(false);
-        output.setWrapText(true);
-        output.getStyleClass().add("activity-log");
-        // Follow the output: move to the end every time a line is added.
-        log.textProperty().addListener((observable, previous, current) -> {
-            output.setText(current);
-            output.positionCaret(current.length());
-        });
-        output.setText(log.textProperty().get());
-        VBox.setVgrow(output, Priority.ALWAYS);
-
-        HBox header = new HBox(title, new atlantafx.base.controls.Spacer(), clear);
-        header.setAlignment(Pos.CENTER_LEFT);
-        return new VBox(6, header, output);
-    }
-
-    // ------------------------------------------------------------------ layout helpers
-
-    private static VBox section(String titleKey, Node... content) {
-        Label title = new Label(Messages.get(titleKey));
-        title.getStyleClass().add(Styles.TEXT_BOLD);
-        VBox box = new VBox(10, title);
-        box.getChildren().addAll(content);
-        box.getStyleClass().add("form-section");
-        return box;
-    }
-
-    private static GridPane formGrid() {
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
-        return grid;
-    }
-
-    private static void addRow(GridPane grid, int row, String labelKey, Node field) {
-        Label label = new Label(Messages.get(labelKey));
-        label.setMinWidth(LABEL_COLUMN_WIDTH);
-        grid.add(label, 0, row);
-        grid.add(field, 1, row);
-        GridPane.setHgrow(field, Priority.ALWAYS);
-        if (field instanceof ComboBox<?> comboBox) {
-            comboBox.setMaxWidth(Double.MAX_VALUE);
-        }
-    }
-
-    private static <T extends Node> T grow(T node) {
-        HBox.setHgrow(node, Priority.ALWAYS);
-        if (node instanceof ComboBox<?> comboBox) {
-            comboBox.setMaxWidth(Double.MAX_VALUE);
-        }
-        return node;
     }
 
     // ------------------------------------------------------------------ converters

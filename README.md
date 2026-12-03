@@ -5,8 +5,8 @@ Aplicación de escritorio en Java para **probar placas con MicroPython**, pensad
 abre la consola interactiva (`>>>`) para escribirle directamente.
 
 > **Rama `windows`.** El repositorio tiene una rama por sistema operativo (`windows`, `linux`,
-> `mac`). De momento solo está implementada la de Windows; las otras dos contienen únicamente
-> la base común. Ver [Ramas](#ramas).
+> `mac`). Están implementadas `windows` y `linux` (Ubuntu); `mac` contiene únicamente la base
+> común. Ver [Ramas](#ramas).
 
 ## Qué hace
 
@@ -17,14 +17,17 @@ abre la consola interactiva (`>>>`) para escribirle directamente.
 | **Firmware desde micropython.org** | Lee el catálogo de <https://micropython.org/download/>: eliges familia, placa y versión, y la aplicación descarga el `.bin` (queda en caché para no volver a bajarlo). |
 | **Firmware desde una carpeta** | Alternativamente eliges una carpeta local y cualquiera de sus archivos `.bin`. |
 | **Grabación (flasheo)** | Usa `esptool`: detecta el chip, borra la flash (opcional) y escribe el firmware en la dirección correcta para cada chip (`0x1000` en ESP32, `0x0` en ESP8266/S3/C3, etc.). Al terminar reconecta la consola. |
-| **Entorno virtual de Python** | Si el equipo tiene Python 3.10 o superior, al arrancar crea sola un `venv` propio e instala `esptool` dentro. No toca tu instalación de Python. |
+| **Entorno virtual de Python** | Si el equipo tiene Python 3.10 o superior, al arrancar crea sola un `venv` propio e instala dentro `esptool` y `mpremote`. No toca tu instalación de Python. |
+| **Librerías de Python** | Pestaña para instalar paquetes en ese `venv`, igual que `pip install`: por nombre, con versión fija o pegando el enlace de un repositorio de GitHub. Muestra lo instalado y permite desinstalar. |
+| **Archivos de la placa** | Pestaña con el árbol de archivos de la placa: subir archivos elegidos en el PC, descargar, crear carpetas y eliminar. También instala librerías de MicroPython en la placa con `mip` (por nombre o enlace de GitHub). |
 
 ## Requisitos
 
 - **Windows 10 u 11.**
 - **JDK 21** o superior para compilar (por ejemplo [Eclipse Temurin](https://adoptium.net/)).
   No hace falta instalar Maven: el proyecto incluye el *wrapper* (`mvnw.cmd`).
-- **Python 3.10 o superior** (solo para grabar firmware; la consola funciona sin él).
+- **Python 3.10 o superior** (para grabar firmware y gestionar archivos y librerías; la consola
+  funciona sin él).
   Instálalo desde <https://www.python.org/downloads/> marcando *Add python.exe to PATH*.
 - **Driver USB de la placa**, si Windows no lo trae: CH340/CH9102 (WCH) o CP210x (Silicon Labs).
   Si la placa no aparece en la lista, casi siempre es el driver o un cable que solo carga.
@@ -40,6 +43,9 @@ mvnw.cmd test
 
 :: Generar la aplicación portable (carpeta dist\MicroPythonTester)
 scripts\package-windows.bat
+
+:: Generar un instalador (dist\MicroPythonTester-0.1.0.exe); requiere WiX Toolset
+scripts\package-windows-installer.bat
 ```
 
 ### Aplicación portable
@@ -48,6 +54,13 @@ scripts\package-windows.bat
 para crear `dist\MicroPythonTester\`. Esa carpeta **incluye su propio Java**: se puede copiar a
 otro equipo o a una memoria USB y arrancar con `MicroPythonTester.exe`, sin instalar nada.
 (Python sigue siendo necesario en el equipo de destino para poder grabar firmware.)
+
+### Instalador
+
+`scripts\package-windows-installer.bat` genera `dist\MicroPythonTester-0.1.0.exe`, un
+instalador clásico (menú Inicio, acceso directo, desinstalador) que no pide permisos de
+administrador. `jpackage` necesita tener instalado [WiX Toolset](https://wixtoolset.org/):
+la versión 3.x con JDK 21 a 23; a partir de JDK 24 también sirven WiX 4 y 5.
 
 ### Flujo de trabajo típico
 
@@ -58,6 +71,14 @@ otro equipo o a una memoria USB y arrancar con `MicroPythonTester.exe`, sin inst
    - Si la placa no entra sola en modo de grabación, mantén pulsado su botón **BOOT** mientras
      empieza la grabación.
 3. Pestaña **Consola REPL**: al terminar verás el arranque de MicroPython y el prompt `>>>`.
+4. Pestaña **Archivos de la placa**: pulsa *Actualizar* para ver el árbol, y *Subir archivos*
+   para copiar tu `main.py` o tus módulos. Para una librería publicada, escribe su nombre
+   (por ejemplo `umqtt.simple`) o pega el enlace de GitHub y pulsa *Instalar*.
+5. Pestaña **Librerías de Python**: instala en el entorno de la aplicación las herramientas
+   de PC que necesites (por ejemplo `rshell`).
+
+Mientras se graba firmware o se usan los archivos de la placa, la consola se desconecta sola
+(esas herramientas necesitan el puerto serie en exclusiva) y se reconecta al terminar.
 
 ## Dónde guarda sus datos
 
@@ -65,7 +86,7 @@ Todo queda en `%LOCALAPPDATA%\MicroPythonTester\`:
 
 | Carpeta | Contenido |
 | --- | --- |
-| `venv\` | Entorno virtual de Python con `esptool`. Se puede borrar: se vuelve a crear al arrancar. |
+| `venv\` | Entorno virtual de Python con `esptool`, `mpremote` y lo que instales desde la aplicación. Se puede borrar: se vuelve a crear al arrancar. |
 | `firmware\` | Firmware descargado de micropython.org. |
 
 ## Tecnologías
@@ -76,6 +97,7 @@ Todo queda en `%LOCALAPPDATA%\MicroPythonTester\`:
 | Puerto serie | [jSerialComm](https://fazecast.github.io/jSerialComm/) |
 | Catálogo de firmware | `java.net.http.HttpClient` del JDK + [jsoup](https://jsoup.org/) para leer el HTML |
 | Grabación | [esptool](https://github.com/espressif/esptool) (Python), dentro del `venv` |
+| Archivos y librerías de la placa | [mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html) y `mip`, dentro del `venv` |
 | Registro (logs) | SLF4J + Logback |
 | Tests | JUnit 5 + AssertJ |
 | Construcción | Maven (con wrapper) y `jpackage` |
@@ -92,10 +114,11 @@ dev.mpytester
 ├── AppContext                       "Composition root": aquí se crean y conectan todos los objetos
 ├── platform/    HostPlatform        Todo lo que depende del sistema operativo (única implementación: WindowsPlatform)
 ├── process/     ProcessRunner       Ejecución de programas externos (python, pip, esptool)
-├── python/      PythonLocator, VenvManager      Búsqueda de Python y creación del entorno virtual
+├── python/      PythonLocator, VenvManager, PipService   Búsqueda de Python, entorno virtual y pip
 ├── serial/      DeviceMonitor, SerialConnection Detección de USB y enlace serie con la placa
 ├── firmware/    FirmwareCatalog, FirmwareDownloader, DownloadPageParser   Catálogo y descargas
 ├── flash/       FlashService, EsptoolCommands, ChipFamily                 Grabación con esptool
+├── board/       BoardFileService, MpremoteCommands                        Archivos y librerías de la placa (mpremote)
 ├── terminal/    TerminalBuffer, KeyMapper       Emulación mínima de terminal para el REPL
 └── ui/
     ├── viewmodel/   Estado y comportamiento de cada pantalla (sin controles gráficos)
@@ -135,36 +158,39 @@ Decisiones de diseño que conviene conocer antes de modificarlo:
 
 ## Tests
 
-`mvnw.cmd test` ejecuta 117 tests unitarios que cubren el emulador de terminal, el mapeo de
+`mvnw.cmd test` ejecuta 178 tests unitarios que cubren el emulador de terminal, el mapeo de
 teclado, el análisis de las páginas de micropython.org, la descarga con caché, la creación del
-entorno virtual, la construcción de los comandos de `esptool`, el flujo de grabación, la
-detección de dispositivos y los modelos de vista.
+entorno virtual, pip, la construcción de los comandos de `esptool` y `mpremote`, el flujo de
+grabación, la gestión de archivos de la placa, la detección de dispositivos y los modelos de
+vista.
 
-Lo que los tests **no** cubren, porque necesita hardware: la comunicación real con una placa y
-la grabación real con `esptool`.
+Lo que los tests **no** cubren, porque necesita hardware: la comunicación real con una placa,
+la grabación real con `esptool` y las transferencias reales con `mpremote`.
 
 ## Ramas
 
 | Rama | Estado |
 | --- | --- |
 | `windows` | Implementada. |
-| `linux` | Solo la base común. Pendiente. |
+| `linux` | Implementada para Ubuntu (paquete `.deb`). |
 | `mac` | Solo la base común. Pendiente. |
 
-Portar la aplicación a otro sistema consiste, en esencia, en:
+Las ramas `windows` y `linux` comparten todo el código salvo lo que depende del sistema:
+la implementación de `platform/HostPlatform` (`WindowsPlatform` o `LinuxPlatform`), la línea
+de `AppContext` que la crea, los scripts de `scripts/` y este README. Para portar un cambio de
+una rama a otra basta con `git cherry-pick` del commit.
 
-1. Crear otra implementación de `platform/HostPlatform` (comandos de Python `python3`,
-   intérprete del venv en `bin/python`, carpeta de datos del sistema) y usarla en `AppContext`.
-2. Usar la ruta completa del puerto (`/dev/ttyUSB0`, `/dev/cu.usbserial-…`) en
-   `serial/JSerialCommPortScanner`.
-3. Añadir el script de empaquetado con `jpackage` para ese sistema (las dependencias de JavaFX
-   de Maven ya se resuelven según el sistema donde se compila).
+Para hacer la rama `mac` habría que crear `MacPlatform` (intérprete del venv en `bin/python`,
+datos en `~/Library/Application Support`) y un script de empaquetado con
+`jpackage --type dmg`.
 
 ## Limitaciones conocidas
 
 - Solo graba imágenes `.bin` con `esptool` (familias ESP32 y ESP8266). Las placas que se
-  programan copiando un `.uf2` (por ejemplo Raspberry Pi Pico) pueden usar la consola REPL,
-  pero no la pestaña de firmware.
+  programan copiando un `.uf2` (por ejemplo Raspberry Pi Pico) pueden usar la consola REPL y
+  la pestaña de archivos, pero no la de firmware.
+- Usar los archivos de la placa interrumpe el programa que esté corriendo en ella (`mpremote`
+  necesita tomar el control del intérprete).
 - micropython.org no ofrece una API: el catálogo se obtiene leyendo su HTML. Si cambian el
   diseño de la página habrá que ajustar `firmware/DownloadPageParser` (sus tests usan copias
   recortadas de las páginas reales).
