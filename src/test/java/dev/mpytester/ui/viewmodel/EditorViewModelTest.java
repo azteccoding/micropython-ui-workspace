@@ -161,6 +161,28 @@ class EditorViewModelTest {
     }
 
     @Test
+    void closingDiscardsTheDocumentAndItsWorkingCopyButNotTheSavedCopy() throws IOException {
+        openConfigWith("DELAY = 500\n");
+        viewModel.textProperty().set("DELAY = 250\n");
+        viewModel.uploadToBoard();
+        board.finishUpload();
+        Path workingCopy = directory.resolve("staging").resolve("config.py");
+        Path savedCopy = directory.resolve("backup.py");
+        viewModel.saveAs(savedCopy);
+        assertThat(workingCopy).exists();
+
+        viewModel.close();
+
+        assertThat(workingCopy).doesNotExist();
+        assertThat(savedCopy).exists();
+        assertThat(viewModel.textProperty().get()).isEmpty();
+        assertThat(viewModel.fileNameProperty().get()).isEmpty();
+        assertThat(viewModel.localFileProperty().get()).isNull();
+        assertThat(viewModel.modifiedProperty().get()).isFalse();
+        assertThat(viewModel.canUploadBinding().get()).isFalse();
+    }
+
+    @Test
     void aFileThatCannotBeWrittenIsReportedAsAFailure() throws IOException {
         openConfigWith("DELAY = 500\n");
 

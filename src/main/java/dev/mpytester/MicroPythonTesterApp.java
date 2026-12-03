@@ -51,12 +51,12 @@ public final class MicroPythonTesterApp extends Application {
                 editorView,
                 new EnvironmentBar(context.environmentViewModel(), url -> getHostServices().showDocument(url)));
 
-        // Editing a board file opens the editor tab; the editor can lead back to the file tree.
+        // Editing a board file opens the editor tab; closing the editor leads back to the file tree.
         context.boardFilesViewModel().setEditHandler((file, localCopy) -> {
             context.editorViewModel().openBoardFile(file, localCopy);
             root.showEditor();
         });
-        editorView.setOnBackToBoardFiles(root::showBoardFiles);
+        editorView.setOnClosed(root::closeEditor);
 
         Scene scene = new Scene(root, 1100, 700);
         scene.getStylesheets().add(
